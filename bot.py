@@ -1,4 +1,4 @@
-import os, sqlite3, time, csv, io
+import os, sqlite3, time, csv, io, logging
 from datetime import datetime, timedelta, time as dt_time
 from zoneinfo import ZoneInfo
 import discord
@@ -56,6 +56,35 @@ async def on_disconnect():
 async def on_resumed():
     global ready
     db.execute('UPDATE sessions SET end=verified WHERE end IS NULL'); db.commit(); ready=True; reconcile()
+def detailed(seconds):
+    seconds=max(0,int(seconds)); h,rem=divmod(seconds,3600); m,sec=divmod(rem,60)
+    return f'{h}h {m}m {sec}s'
+
+def localtime(t):
+    return datetime.fromtimestamp(t,TZ).strftime('%d %b %Y, %I:%M:%S %p')
+
+async def post_log(member, channel, now, started=None):
+    raw=os.getenv('LOG_CHANNEL_ID','').strip()
+    if not raw: return
+    try:
+        dest=member.guild.get_channel(int(raw))
+        if not isinstance(dest,discord.TextChannel):
+            logging.warning('LOG_CHANNEL_ID does not identify a visible text channel in this server'); return
+        joined=started is None
+        e=discord.Embed(title='🟢 Clocked In' if joined else '🔴 Clocked Out',
+            description=f'{member.mention} has {"joined" if joined else "left"} voice channel **{discord.utils.escape_markdown(channel.name)}**.',
+            color=0x43b581 if joined else 0xed4245)
+        e.add_field(name='Clock-in',value=localtime(now if joined else started),inline=False)
+        if not joined:
+            e.add_field(name='Clock-out',value=localtime(now),inline=False)
+            e.add_field(name='Time spent',value=detailed(now-started),inline=False)
+            e.add_field(name="Today's total",value=detailed(sum(r[-1] for r in rows('today',member.id))),inline=False)
+            e.add_field(name='Monthly total',value=detailed(sum(r[-1] for r in rows('month',member.id))),inline=False)
+        e.set_footer(text='Green Mails Attendance • Nepal time')
+        await dest.send(embed=e,allowed_mentions=discord.AllowedMentions.none())
+    except (ValueError,discord.HTTPException):
+        logging.exception('Attendance saved, but notification could not be sent')
+
 @bot.event
 async def on_voice_state_update(member,before,after):
     if member.guild.id!=GUILD or member.bot or not ready: return
@@ -64,8 +93,14 @@ async def on_voice_state_update(member,before,after):
     old=before.channel.id if before.channel else None; new=after.channel.id if after.channel else None
     if old==new: return
     now=time.time()
-    if old==a: stop(member.id,now)
-    if new==a: start(member.id,now)
+    if old==a:
+        session=db.execute('SELECT start FROM sessions WHERE user=? AND end IS NULL',(member.id,)).fetchone()
+        stop(member.id,now)
+        if session: await post_log(member,before.channel,now,session[0])
+    if new==a:
+        session=db.execute('SELECT start FROM sessions WHERE user=? AND end IS NULL',(member.id,)).fetchone()
+        start(member.id,now)
+        if not session: await post_log(member,after.channel,now)
 
 def admin(i): return i.user.guild_permissions.manage_guild
 @bot.tree.command(name='assign',description='Assign one employee to their private work voice channel',guild=scope)
