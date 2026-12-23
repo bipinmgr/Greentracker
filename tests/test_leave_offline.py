@@ -154,6 +154,15 @@ async def main():
     check('decision buttons are persistent (timeout None, fixed custom_id)', v.timeout is None and v.is_persistent() and bot.LeavePanelView().is_persistent())
     check('dynamic button custom_ids match templates', bot.LeaveDecisionButton('deny',5).custom_id=='gt:leave:deny:5')
 
+    # A user ID in LEAVE_MANAGER_ROLE_ID also works, with no manager role
+    os.environ['LEAVE_MANAGER_ROLE_ID']=str(MANAGER)
+    check('manager user ID is recognized', bot.is_manager(FakeInteraction(MANAGER).user))
+    check('other user is not manager by user ID', not bot.is_manager(FakeInteraction(EMPLOYEE).user))
+    check('old role ID no longer grants manager', not bot.is_manager(FakeInteraction(EMPLOYEE, roles=(400,)).user))
+    os.environ['LEAVE_MANAGER_ROLE_ID']='400'
+    check('manager role ID still works', bot.is_manager(FakeInteraction(MANAGER, roles=(400,)).user))
+    check('user ID alone is not manager when a role is set', not bot.is_manager(FakeInteraction(MANAGER).user))
+
     # Existing clock-in/clock-out helpers still work
     bot.db.execute('INSERT INTO assignments VALUES(?,?,?)',(EMPLOYEE,555,'Anny')); bot.db.commit()
     bot.start(EMPLOYEE, 1000.0); bot.stop(EMPLOYEE, 4600.0)

@@ -172,7 +172,7 @@ async def export(i:discord.Interaction,period:str='month'):
         w.writerow([str(u),n,datetime.fromtimestamp(st,TZ).isoformat(),datetime.fromtimestamp(en,TZ).isoformat(),'Open' if active else 'Closed',round(s/60,2)])
     await i.response.send_message(file=discord.File(io.BytesIO(f.getvalue().encode('utf-8-sig')),filename=f'attendance-{period}.csv'),ephemeral=True)
 # ---- Leave management ----
-# Every leave request needs approval from the Operation Manager (LEAVE_MANAGER_ROLE_ID). Nothing is auto-approved.
+# Every leave request needs approval from the Operation Manager. LEAVE_MANAGER_ROLE_ID is either the Operation Manager role ID or that person's user ID. Nothing is auto-approved.
 LEAVE_TYPES={'emergency':'Emergency','sick':'Sick','personal':'Personal'}
 LEAVE_MAX_DAYS=60
 
@@ -193,8 +193,10 @@ def set_setting(k,v):
     db.execute('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',(k,str(v))); db.commit()
 
 def is_manager(member):
-    role=env_id('LEAVE_MANAGER_ROLE_ID')
-    return role is not None and any(r.id==role for r in getattr(member,'roles',[]))
+    manager=env_id('LEAVE_MANAGER_ROLE_ID')
+    if manager is None: return False
+    if getattr(member,'id',None)==manager: return True
+    return any(r.id==manager for r in getattr(member,'roles',[]))
 def parse_date(text):
     text=(text or '').strip()
     for f in ('%Y-%m-%d','%d-%m-%Y','%d/%m/%Y','%Y/%m/%d'):
@@ -462,7 +464,7 @@ async def leaveexport(i:discord.Interaction,period:str='month'):
 async def check_review_privacy():
     g=bot.get_guild(GUILD); cid=env_id('LEAVE_REVIEW_CHANNEL_ID'); ch=g.get_channel(cid) if g and cid else None
     if not isinstance(ch,discord.TextChannel): return
-    if ch.permissions_for(g.default_role).view_channel: logging.warning('LEAVE_REVIEW_CHANNEL_ID is visible to @everyone; make it private to the Operation Manager role and the bot')
+    if ch.permissions_for(g.default_role).view_channel: logging.warning('LEAVE_REVIEW_CHANNEL_ID is visible to @everyone; make it private to the Operation Manager and the bot')
     role=env_id('LEAVE_MANAGER_ROLE_ID')
     for target,ow in ch.overwrites.items():
         if ow.view_channel and getattr(target,'id',None) not in (role,g.me.id) and not (isinstance(target,discord.Member) and target.bot):

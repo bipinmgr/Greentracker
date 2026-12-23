@@ -1,10 +1,10 @@
 # Green Tracker leave management: usage examples
 
-All times are Nepal time. The names and IDs below are examples. The Operation Manager is shown as @Manager and has the Operation Manager role.
+All times are Nepal time. The names and IDs below are examples. The Operation Manager is shown as @Manager. LEAVE_MANAGER_ROLE_ID can be that person's user ID or an Operation Manager role ID.
 
 Channels used:
 - `#🏖️-leave`: the dedicated leave channel (`LEAVE_CHANNEL_ID`), where employees ask for leave.
-- `#🔒-leave-review`: the private review channel (`LEAVE_REVIEW_CHANNEL_ID`), visible only to the Operation Manager role and GreenTracker.
+- `#🔒-leave-review`: the private review channel (`LEAVE_REVIEW_CHANNEL_ID`), visible only to the Operation Manager and GreenTracker.
 - `#🐸-daily-log`: the clock-in/clock-out log (`LOG_CHANNEL_ID`), which Josh reads.
 
 ---
@@ -153,7 +153,7 @@ GreenTracker (only the manager sees this):
 3. #2 Sadika · Personal · Fri, 25 Dec 2026 to Sun, 27 Dec 2026 (2 working days) · requested 23 Dec 2026, 07:25:03 PM
 ```
 
-If someone without the Operation Manager role runs `/leavequeue`, they see `Only the Operation Manager can view the leave queue.`
+If someone who is not the Operation Manager runs `/leavequeue`, they see `Only the Operation Manager can view the leave queue.`
 
 ### 3d. The manager approves the emergency leave
 
